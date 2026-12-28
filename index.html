@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Recreo</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#232934">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Recreo">
+<link rel="apple-touch-icon" href="icono-180.png">
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100dvh;display:grid;place-content:center;padding:24px;background:#232934;color:#fff;font:20px/1.35 -apple-system,Verdana,sans-serif}
+main{width:min(360px,calc(100vw - 48px))}
+h1{margin:0 0 8px;font-size:34px}p{margin:0 0 18px}label{display:block;font-weight:600;margin-bottom:6px}
+input,button{font:inherit;width:100%;min-height:58px;border:0;border-radius:12px;padding:8px 16px}
+input{background:#fff;color:#171d27}button{margin-top:14px;background:#f2c14e;color:#171d27;font-weight:700}
+:focus-visible{outline:4px solid #9cc4ff;outline-offset:3px}
+</style>
+</head>
+<body>
+<main>
+<h1>Recreo</h1>
+<p id="dice" role="status">Un momento…</p>
+<form id="pide" hidden><label for="clave">Clave</label><input id="clave" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"><button>Entrar</button></form>
+</main>
+<script src="abre.js"></script>
+<script>
+const $=s=>document.querySelector(s),dice=t=>{$('#dice').textContent=t};
+const pide=t=>{dice(t);$('#pide').hidden=false};
+let todo=null;
+async function entra(clave){
+ $('#pide').hidden=true;dice('Preparando los juegos. Solo tarda la primera vez.');
+ try{
+  todo=todo||await baja();
+  const llave=clave?await haceLlave(clave,todo.subarray(0,16)):await llaveGuardada();
+  if(!llave)return pide('Escribe la clave para entrar.');
+  try{await guarda(todo,llave)}catch(e){if(e.name!=='OperationError')throw e;return pide('Esa clave no es. Mírala y prueba otra vez.')}
+  await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;
+  if(!navigator.serviceWorker.controller)await Promise.race([new Promise(r=>navigator.serviceWorker.addEventListener('controllerchange',r,{once:true})),new Promise(r=>setTimeout(r,3000))]);
+  location.reload();
+ }catch{todo=null;pide('No se ha podido abrir. Mira si hay internet y prueba otra vez.')}
+}
+$('#pide').onsubmit=e=>{e.preventDefault();entra($('#clave').value)};
+let c='';try{c=decodeURIComponent((location.hash.match(/clave=([^&]+)/)||[])[1]||'')}catch{}
+entra(c);
+</script>
+</body>
+</html>
