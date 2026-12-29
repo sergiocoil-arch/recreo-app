@@ -1,4 +1,4 @@
-// Lo comparten la puerta (index.html) y sw.js: baja la aplicación cifrada, la descifra con la clave y la deja guardada en el móvil.
+// Lo usa la puerta (index.html): baja la aplicación cifrada, la descifra con la clave y la deja guardada en el móvil.
 // recreo.bin = sal (16) + número de un solo uso (12) + todo lo demás, cifrado con AES-GCM. Dentro: largo del índice (4), índice y archivos.
 const VUELTAS=600000,GUIA='recreo-guia';
 const hex=b=>[...b].map(x=>x.toString(16).padStart(2,'0')).join('');
@@ -12,7 +12,17 @@ async function haceLlave(clave,sal){
  const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(limpia(clave)),'PBKDF2',false,['deriveKey']);
  return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:sal,iterations:VUELTAS},k,{name:'AES-GCM',length:256},false,['decrypt']);
 }
-async function baja(){const r=await fetch('recreo.bin',{cache:'no-store'});if(!r.ok)throw Error('red');return new Uint8Array(await r.arrayBuffer())}
+async function baja(cuenta=()=>{}){
+ const r=await fetch('recreo.bin',{cache:'no-store'});if(!r.ok)throw Error('red');
+ const total=+r.headers.get('Content-Length')||0;
+ if(!r.body||!r.body.getReader)return new Uint8Array(await r.arrayBuffer());
+ const lee=r.body.getReader(),trozos=[];let n=0;
+ for(;;){const{done,value}=await lee.read();if(done)break;trozos.push(value);n+=value.length;if(total)cuenta(Math.min(1,n/total))}
+ const todo=new Uint8Array(n);let i=0;for(const t of trozos){todo.set(t,i);i+=t.length}
+ return todo;
+}
+// durante un par de minutos sw.js abre lo guardado sin volver a mirar: así la puerta nunca se queda dando vueltas
+const tregua=async()=>(await caches.open(GUIA)).put('tregua',new Response(String(Date.now())));
 // si la clave no es la buena, decrypt falla y no se guarda nada
 async function guarda(todo,llave){
  const version=hex(todo.subarray(16,28));

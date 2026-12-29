@@ -18,6 +18,8 @@ main{width:min(360px,calc(100vw - 48px))}
 h1{margin:0 0 8px;font-size:34px}p{margin:0 0 18px}label{display:block;font-weight:600;margin-bottom:6px}
 input,button{font:inherit;width:100%;min-height:58px;border:0;border-radius:12px;padding:8px 16px}
 input{background:#fff;color:#171d27}button{margin-top:14px;background:#c81f63;color:#fff;font-weight:700}
+#barra{height:14px;border-radius:7px;background:#ffffff40;overflow:hidden}#barra i{display:block;height:100%;width:0;background:#fff;border-radius:7px}
+#antigua{background:none;border:2px solid #ffffffa6;color:#fff}
 :focus-visible{outline:4px solid #9cc4ff;outline-offset:3px}
 </style>
 </head>
@@ -25,24 +27,40 @@ input{background:#fff;color:#171d27}button{margin-top:14px;background:#c81f63;co
 <main>
 <h1>Recreo</h1>
 <p id="dice" role="status">Un momento…</p>
+<div id="barra" hidden><i></i></div>
 <form id="pide" hidden><label for="clave">Clave</label><input id="clave" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"><button>Entrar</button></form>
+<button type="button" id="antigua" hidden>Seguir con la de antes</button>
 </main>
-<script src="abre.js"></script>
+<script src="abre.js?2"></script>
 <script>
 const $=s=>document.querySelector(s),dice=t=>{$('#dice').textContent=t};
-const pide=t=>{dice(t);$('#pide').hidden=false};
-let todo=null;
+const barra=p=>{$('#barra').hidden=p===null;if(p!==null)$('#barra i').style.width=Math.round(p*100)+'%'};
+let todo=null,habia='';
+const pide=t=>{dice(t);barra(null);$('#pide').hidden=false;$('#antigua').hidden=!habia};
+const juega=async()=>{await tregua();location.reload()};
+$('#antigua').onclick=juega;
 async function entra(clave){
- $('#pide').hidden=true;dice('Preparando los juegos. Solo tarda la primera vez.');
+ $('#pide').hidden=$('#antigua').hidden=true;
  try{
-  todo=todo||await baja();
-  const llave=clave?await haceLlave(clave,todo.subarray(0,16)):await llaveGuardada();
+  habia=await actual().catch(()=>'');
+  dice(habia?'Hay una versión nueva. Un momento, la estoy poniendo.':'Preparando los juegos. Solo tarda la primera vez.');
+  todo=todo||await baja(barra);
+  let llave=await llaveGuardada();if(clave&&!llave)llave=await haceLlave(clave,todo.subarray(0,16));
   if(!llave)return pide('Escribe la clave para entrar.');
-  try{await guarda(todo,llave)}catch(e){if(e.name!=='OperationError')throw e;return pide('Esa clave no es. Mírala y prueba otra vez.')}
+  try{await guarda(todo,llave)}catch(e){
+   if(e.name!=='OperationError')throw e;
+   if(!clave)return pide('Escribe la clave para entrar.');
+   try{await guarda(todo,await haceLlave(clave,todo.subarray(0,16)))}catch(e){if(e.name!=='OperationError')throw e;return pide('Esa clave no es. Mírala y prueba otra vez.')}
+  }
+  await (await caches.open(GUIA)).put('sw',new Response('2')); // que sw.js no vuelva a abrir esta página: ya lo hace ella
   await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;
   if(!navigator.serviceWorker.controller)await Promise.race([new Promise(r=>navigator.serviceWorker.addEventListener('controllerchange',r,{once:true})),new Promise(r=>setTimeout(r,3000))]);
-  location.reload();
- }catch{todo=null;pide('No se ha podido abrir. Mira si hay internet y prueba otra vez.')}
+  await juega();
+ }catch(e){
+  todo=null;
+  if(habia){dice('No he podido poner la versión nueva. Abro la de antes.');barra(null);await new Promise(r=>setTimeout(r,2500));return juega()}
+  pide('No se ha podido abrir. Mira si hay internet y prueba otra vez.');
+ }
 }
 $('#pide').onsubmit=e=>{e.preventDefault();entra($('#clave').value)};
 let c='';try{c=decodeURIComponent((location.hash.match(/clave=([^&]+)/)||[])[1]||'')}catch{}
