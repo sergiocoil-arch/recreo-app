@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Recreo</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<style>
+body{margin:0;min-height:100dvh;display:grid;place-content:center;padding:24px;background:#1d56b0;color:#fff;font:20px/1.35 -apple-system,Verdana,sans-serif}
+h1{margin:0 0 8px;font-size:34px}p{margin:0;max-width:340px}
+</style>
+</head>
+<body>
+<main><h1>Recreo</h1><p id="dice" role="status">Quitando la versión antigua…</p></main>
+<script>
+// Salida para los móviles donde manda un sw.js antiguo. Se abre por /%72ecreo-app/nueva.html: es la misma carpeta (%72 es la r),
+// pero ese sw.js solo atiende lo que empieza por /recreo-app/ y no la tapa con la copia vieja.
+// Quita la copia de la aplicación. No toca las partidas (localStorage) ni la clave (IndexedDB).
+const CASA='/recreo-app/',dice=t=>{document.querySelector('#dice').textContent=t};
+const corta=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(r,ms))]);
+(async()=>{
+ try{const r=await fetch('version.txt',{cache:'no-store'});if(!r.ok)throw 0}catch{return dice('No hay internet. No he tocado nada: prueba otra vez con wifi.')}
+ try{
+  await (await caches.open('recreo-guia')).delete('version'); // sin esto, ni el sw.js antiguo encuentra la copia vieja
+  for(const k of await caches.keys())if(k.startsWith('recreo-'))await caches.delete(k);
+  for(const r of await navigator.serviceWorker.getRegistrations())if(new URL(r.scope).pathname===CASA)await corta(r.unregister(),2000);
+ }catch(e){return dice('No he podido quitar la versión antigua ('+(e&&e.name)+'). Mándale una captura a Claude.')}
+ location.replace(CASA+'?n='+Date.now()+location.hash);
+})();
+</script>
+</body>
+</html>
