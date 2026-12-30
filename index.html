@@ -52,6 +52,8 @@ async function entra(clave){
    if(!clave)return pide('Escribe la clave para entrar.');
    try{await guarda(todo,await haceLlave(clave,todo.subarray(0,16)))}catch(e){if(e.name!=='OperationError')throw e;return pide('Esa clave no es. Mírala y prueba otra vez.')}
   }
+  // en el iPhone, el icono de la pantalla de inicio empieza de cero: la guía de instalar le pasa la clave en la dirección (app/instala.html)
+  if(clave&&(/iPhone|iPod|iPad/.test(navigator.userAgent)||/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)&&navigator.standalone!==true)await (await caches.open(GUIA)).put('clave',new Response(clave));
   await (await caches.open(GUIA)).put('sw',new Response('2')); // que sw.js no vuelva a abrir esta página: ya lo hace ella
   await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;
   if(!navigator.serviceWorker.controller)await Promise.race([new Promise(r=>navigator.serviceWorker.addEventListener('controllerchange',r,{once:true})),new Promise(r=>setTimeout(r,3000))]);
